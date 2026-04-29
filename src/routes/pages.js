@@ -56,20 +56,8 @@ function createPagesRouter({ authMiddleware }) {
   });
 
   router.get('/payments/methods', authMiddleware.requireClient, (req, res) => {
-    return res.render('placeholder', {
-      title: 'Payments (Person 3 Area)',
-      heading: 'Payment Methods Placeholder',
-      message:
-        'Person 3 will implement payment-method management and rewards logic in this section.'
-    });
-  });
-
-  router.get('/admin/screenings', authMiddleware.requireAdmin, (req, res) => {
-    return res.render('placeholder', {
-      title: 'Scheduling (Person 4 Area)',
-      heading: 'Admin Scheduling Placeholder',
-      message:
-        'Person 4 will implement screening scheduling, monitoring, and analytics on this page.'
+    return res.render('payments-methods', {
+      title: 'Payment Methods and Rewards'
     });
   });
 

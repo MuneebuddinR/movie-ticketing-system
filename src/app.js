@@ -7,6 +7,8 @@ const { AuthService } = require('./services/authService');
 const { createAuthMiddleware } = require('./middleware/auth');
 const { createAuthRouter } = require('./routes/authApi');
 const { createPagesRouter } = require('./routes/pages');
+const { createClientApiRouter } = require('./routes/clientApi');
+const { ClientService } = require('./services/clientService');
 
 function wantsHtml(req) {
   return String(req.headers.accept || '').includes('text/html');
@@ -15,6 +17,7 @@ function wantsHtml(req) {
 function createApp(options = {}) {
   const userRepository = options.userRepository || new PostgresUserRepository();
   const authService = options.authService || new AuthService(userRepository);
+  const clientService = options.clientService || new ClientService();
 
   const authMiddleware = createAuthMiddleware({
     authService,
@@ -52,6 +55,14 @@ function createApp(options = {}) {
     })
   );
 
+  app.use(
+    '/client',
+    createClientApiRouter({
+      authMiddleware,
+      clientService
+    })
+  );
+
   app.use(createPagesRouter({ authMiddleware }));
 
   app.use((req, res) => {
@@ -71,6 +82,24 @@ function createApp(options = {}) {
   app.use((error, req, res, _next) => {
     const statusCode = Number(error.statusCode || error.status || 500);
     const safeMessage = statusCode >= 500 ? 'Internal server error.' : error.message;
+
+    if (error?.code === 'P0001') {
+      return res.status(400).json({
+        error: error.message
+      });
+    }
+
+    if (error?.code === '23514' || error?.code === '22P02') {
+      return res.status(400).json({
+        error: 'Validation failed for the submitted data.'
+      });
+    }
+
+    if (error?.code === '23505') {
+      return res.status(409).json({
+        error: 'Duplicate record already exists.'
+      });
+    }
 
     if (statusCode >= 500) {
       console.error(error);

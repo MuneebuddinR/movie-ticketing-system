@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= title %></title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <%- include('partials/nav') %>
+    <main class="container">
+      <section class="card">
+        <h1>Payment Methods</h1>
+        <p class="notice">Add a card and check your reward tickets.</p>
+        <p id="reward-summary" class="notice"></p>
+      </section>
+
+      <section class="card section-gap">
+        <h2>Add or Edit Card</h2>
+        <form id="payment-form">
+          <input type="hidden" id="payment-id" name="paymentId" />
+
+          <label for="payment-type">Payment Type</label>
+          <select id="payment-type" name="paymentType" required>
+            <option value="credit_card">Credit Card</option>
+            <option value="debit_card">Debit Card</option>
+          </select>
+
+          <label for="card-number">Card Number (digits only)</label>
+          <input id="card-number" name="cardNumber" required pattern="\d{12,19}" />
+
+          <label for="billing-address">Billing Address (credit cards only)</label>
+          <textarea id="billing-address" name="billingAddress"></textarea>
+
+          <button class="primary" type="submit">Save</button>
+          <button class="primary subtle" id="payment-cancel" type="button">Cancel Edit</button>
+          <p class="error" data-payment-error></p>
+          <p class="notice" data-payment-success></p>
+        </form>
+      </section>
+
+      <section class="card section-gap">
+        <h2>My Payment Methods</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Type</th>
+                <th>Card</th>
+                <th>Billing Address</th>
+                <th>Created</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="payments-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+    <script src="/auth.js"></script>
+    <script src="/client-payments.js"></script>
+  </body>
+</html>

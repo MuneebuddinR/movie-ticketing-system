@@ -109,6 +109,14 @@ function buildApp() {
   return createApp({ userRepository: repository });
 }
 
+function buildAppWithMocks({ clientService }) {
+  const repository = new InMemoryUserRepository();
+  return createApp({
+    userRepository: repository,
+    clientService
+  });
+}
+
 async function jsonRequest(app, { method, url, body, cookie, accept = 'application/json' }) {
   const headers = {
     accept
@@ -322,4 +330,118 @@ test('client is blocked from admin-only route', async () => {
 
   assert.equal(response.status, 403);
   assert.equal(response.body.error, 'You do not have access to this resource.');
+});
+
+test('client can access payment and reward endpoints', async () => {
+  const mockClientService = {
+    async listPaymentMethods() {
+      return [
+        {
+          payment_method_id: 11,
+          payment_type: 'credit_card',
+          card_number: '4111111111111111',
+          billing_address: '123 Main St'
+        }
+      ];
+    },
+    async getRewardStatus(clientId) {
+      return {
+        clientId,
+        rewardProgramEnrolled: true,
+        totalTicketsBought: 12,
+        freeTicketsEarned: 1,
+        freeTicketsUsed: 0,
+        freeTicketsAvailable: 1
+      };
+    },
+    async createPaymentMethod(_clientId, payload) {
+      return {
+        payment_method_id: 12,
+        payment_type: payload.paymentType,
+        card_number: payload.cardNumber,
+        billing_address: payload.billingAddress
+      };
+    },
+    async updatePaymentMethod(_clientId, paymentMethodId, payload) {
+      return {
+        payment_method_id: paymentMethodId,
+        payment_type: payload.paymentType,
+        card_number: payload.cardNumber,
+        billing_address: payload.billingAddress
+      };
+    },
+    async deletePaymentMethod() {
+      return true;
+    },
+    async bookTickets() {
+      return {
+        sale_id: 90,
+        total_amount_cents: 2000,
+        quantity: 1
+      };
+    }
+  };
+
+  const app = buildAppWithMocks({
+    clientService: mockClientService
+  });
+
+  const register = await jsonRequest(app, {
+    method: 'POST',
+    url: '/auth/register/client',
+    body: {
+      email: 'client.features@example.com',
+      password: 'ClientPass123!',
+      fullName: 'Feature Client',
+      address: '1 Demo Way'
+    }
+  });
+  const cookie = firstCookieValue(register);
+
+  const paymentList = await jsonRequest(app, {
+    method: 'GET',
+    url: '/client/payments',
+    cookie
+  });
+  assert.equal(paymentList.status, 200);
+  assert.equal(paymentList.body.paymentMethods.length, 1);
+
+  const rewardStatus = await jsonRequest(app, {
+    method: 'GET',
+    url: '/client/rewards/status',
+    cookie
+  });
+  assert.equal(rewardStatus.status, 200);
+  assert.equal(rewardStatus.body.rewardStatus.freeTicketsAvailable, 1);
+
+  const addPayment = await jsonRequest(app, {
+    method: 'POST',
+    url: '/client/payments',
+    cookie,
+    body: {
+      paymentType: 'credit_card',
+      cardNumber: '4000000000000002',
+      billingAddress: '123 Main St'
+    }
+  });
+  assert.equal(addPayment.status, 201);
+
+  const updatePayment = await jsonRequest(app, {
+    method: 'PUT',
+    url: '/client/payments/12',
+    cookie,
+    body: {
+      paymentType: 'debit_card',
+      cardNumber: '4000000000000003',
+      billingAddress: ''
+    }
+  });
+  assert.equal(updatePayment.status, 200);
+
+  const deletePayment = await jsonRequest(app, {
+    method: 'DELETE',
+    url: '/client/payments/12',
+    cookie
+  });
+  assert.equal(deletePayment.status, 200);
 });

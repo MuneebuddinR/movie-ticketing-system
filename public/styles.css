@@ -83,6 +83,10 @@ button.primary {
   cursor: pointer;
 }
 
+button.primary.subtle {
+  background: #6b7280;
+}
+
 .notice {
   color: var(--muted);
 }
@@ -96,4 +100,39 @@ button.primary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 0.9rem;
+}
+
+.section-gap {
+  margin-top: 1rem;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  padding: 0.55rem 0.4rem;
+  white-space: nowrap;
+}
+
+.link-btn {
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+  padding: 0;
+  margin-right: 0.6rem;
+  text-decoration: underline;
+}
+
+.link-btn.danger {
+  color: var(--danger);
 }
