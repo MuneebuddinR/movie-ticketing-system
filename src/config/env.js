@@ -31,6 +31,12 @@ const env = {
     jwtSecret: process.env.JWT_SECRET || 'change-me-for-development',
     jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
     bcryptSaltRounds: parseInteger(process.env.BCRYPT_SALT_ROUNDS, 12)
+  },
+  recommendations: {
+    provider: process.env.EMBEDDING_PROVIDER || 'demo',
+    openaiApiKey: process.env.OPENAI_API_KEY || '',
+    openaiModel: process.env.OPENAI_EMBEDDING_MODEL || 'text-embedding-3-small',
+    dimensions: parseInteger(process.env.EMBEDDING_DIMENSIONS, 384)
   }
 };
 
@@ -40,6 +46,10 @@ if (env.nodeEnv === 'production' && env.auth.jwtSecret === 'change-me-for-develo
 
 if (env.auth.bcryptSaltRounds < 10 || env.auth.bcryptSaltRounds > 15) {
   throw new Error('BCRYPT_SALT_ROUNDS must be between 10 and 15.');
+}
+
+if (env.recommendations.dimensions < 8 || env.recommendations.dimensions > 4096) {
+  throw new Error('EMBEDDING_DIMENSIONS must be between 8 and 4096.');
 }
 
 module.exports = {

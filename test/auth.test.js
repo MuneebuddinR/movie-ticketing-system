@@ -109,11 +109,12 @@ function buildApp() {
   return createApp({ userRepository: repository });
 }
 
-function buildAppWithMocks({ clientService }) {
+function buildAppWithMocks({ clientService, recommendationService }) {
   const repository = new InMemoryUserRepository();
   return createApp({
     userRepository: repository,
-    clientService
+    clientService,
+    recommendationService
   });
 }
 
@@ -679,4 +680,162 @@ test('ticket booking returns confirmed sale details', async () => {
   assert.equal(response.status, 201);
   assert.equal(response.body.sale.saleId, 90);
   assert.equal(response.body.sale.totalAmountCents, 3600);
+});
+
+test('database trigger messages are mapped to safe booking errors', async () => {
+  const mockClientService = {
+    async bookTickets() {
+      const error = new Error('payment_method_id 99 does not belong to client_id 1');
+      error.code = 'P0001';
+      throw error;
+    }
+  };
+
+  const app = buildAppWithMocks({
+    clientService: mockClientService
+  });
+
+  const register = await jsonRequest(app, {
+    method: 'POST',
+    url: '/auth/register/client',
+    body: {
+      email: 'safe.db.error@example.com',
+      password: 'ClientPass123!',
+      fullName: 'Safe Error',
+      address: '5 Safety St'
+    }
+  });
+
+  const response = await jsonRequest(app, {
+    method: 'POST',
+    url: '/client/tickets/book',
+    cookie: firstCookieValue(register),
+    body: {
+      screeningId: 1,
+      paymentMethodId: 99,
+      quantity: 1,
+      rewardTicketsApplied: 0
+    }
+  });
+
+  assert.equal(response.status, 400);
+  assert.equal(response.body.error, 'Selected payment method cannot be used for this purchase.');
+  assert.equal(String(response.raw).includes('client_id'), false);
+});
+
+test('recommendation API requires client login', async () => {
+  const app = buildApp();
+
+  const response = await jsonRequest(app, {
+    method: 'GET',
+    url: '/client/recommendations'
+  });
+
+  assert.equal(response.status, 401);
+  assert.equal(response.body.error, 'Authentication is required.');
+});
+
+test('recommendation API returns top three movies for logged-in client', async () => {
+  let capturedClientId = null;
+  let capturedLimit = null;
+  const mockRecommendationService = {
+    async getRecommendationsForClient(clientId, limit) {
+      capturedClientId = clientId;
+      capturedLimit = limit;
+      return [
+        { movieId: 1, title: 'Query Quest', similarityScore: 0.91 },
+        { movieId: 2, title: 'Vector Valley', similarityScore: 0.84 },
+        { movieId: 3, title: 'The Embedding', similarityScore: 0.79 }
+      ];
+    }
+  };
+
+  const app = buildAppWithMocks({
+    recommendationService: mockRecommendationService
+  });
+
+  const register = await jsonRequest(app, {
+    method: 'POST',
+    url: '/auth/register/client',
+    body: {
+      email: 'rag.client@example.com',
+      password: 'ClientPass123!',
+      fullName: 'Rag Client',
+      address: '3 Vector Way',
+      interests: 'smart sci-fi mysteries'
+    }
+  });
+
+  const response = await jsonRequest(app, {
+    method: 'GET',
+    url: '/client/recommendations',
+    cookie: firstCookieValue(register)
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.body.recommendations.length, 3);
+  assert.equal(response.body.recommendations[0].title, 'Query Quest');
+  assert.equal(capturedClientId, register.body.user.id);
+  assert.equal(capturedLimit, 3);
+});
+
+test('admin embedding rebuild route is admin-only', async () => {
+  let rebuildCalls = 0;
+  const mockRecommendationService = {
+    async rebuildMovieEmbeddings() {
+      rebuildCalls += 1;
+      return {
+        moviesProcessed: 3,
+        provider: 'demo-local-v1',
+        dimensions: 384
+      };
+    }
+  };
+
+  const app = buildAppWithMocks({
+    recommendationService: mockRecommendationService
+  });
+
+  const unauthenticated = await jsonRequest(app, {
+    method: 'POST',
+    url: '/admin/recommendations/rebuild-embeddings'
+  });
+  assert.equal(unauthenticated.status, 401);
+
+  const clientRegister = await jsonRequest(app, {
+    method: 'POST',
+    url: '/auth/register/client',
+    body: {
+      email: 'rag.not.admin@example.com',
+      password: 'ClientPass123!',
+      fullName: 'Not Admin',
+      address: '7 Client Ct'
+    }
+  });
+
+  const forbidden = await jsonRequest(app, {
+    method: 'POST',
+    url: '/admin/recommendations/rebuild-embeddings',
+    cookie: firstCookieValue(clientRegister)
+  });
+  assert.equal(forbidden.status, 403);
+
+  const adminRegister = await jsonRequest(app, {
+    method: 'POST',
+    url: '/auth/register/admin',
+    body: {
+      email: 'rag.admin@example.com',
+      password: 'AdminPass123!'
+    }
+  });
+
+  const allowed = await jsonRequest(app, {
+    method: 'POST',
+    url: '/admin/recommendations/rebuild-embeddings',
+    cookie: firstCookieValue(adminRegister)
+  });
+
+  assert.equal(allowed.status, 200);
+  assert.equal(allowed.body.result.moviesProcessed, 3);
+  assert.equal(rebuildCalls, 1);
 });

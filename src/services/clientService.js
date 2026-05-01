@@ -246,7 +246,8 @@ class ClientService {
         c.client_id,
         c.reward_program_enrolled,
         COALESCE(SUM(ts.quantity), 0)::integer AS total_tickets_bought,
-        FLOOR(COALESCE(SUM(ts.quantity), 0) / 10.0)::integer AS free_tickets_earned,
+        COALESCE(SUM(ts.quantity - ts.reward_tickets_applied), 0)::integer AS paid_tickets_bought,
+        FLOOR(COALESCE(SUM(ts.quantity - ts.reward_tickets_applied), 0) / 10.0)::integer AS free_tickets_earned,
         COALESCE(SUM(ts.reward_tickets_applied), 0)::integer AS free_tickets_used
       FROM client c
       LEFT JOIN ticket_sale ts
@@ -271,6 +272,7 @@ class ClientService {
       clientId: Number(row.client_id),
       rewardProgramEnrolled: row.reward_program_enrolled,
       totalTicketsBought: Number(row.total_tickets_bought),
+      paidTicketsBought: Number(row.paid_tickets_bought),
       freeTicketsEarned: Number(row.free_tickets_earned),
       freeTicketsUsed: Number(row.free_tickets_used),
       freeTicketsAvailable

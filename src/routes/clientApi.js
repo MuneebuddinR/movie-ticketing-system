@@ -53,7 +53,7 @@ function validatePaymentPayload(payload) {
   return null;
 }
 
-function createClientApiRouter({ authMiddleware, clientService }) {
+function createClientApiRouter({ authMiddleware, clientService, recommendationService }) {
   const router = express.Router();
   router.use(authMiddleware.requireClient);
 
@@ -69,6 +69,14 @@ function createClientApiRouter({ authMiddleware, clientService }) {
     const screenings = await clientService.searchScreenings(parsed.data);
     return res.status(200).json({ screenings });
   }
+
+  router.get(
+    '/recommendations',
+    asyncHandler(async (req, res) => {
+      const recommendations = await recommendationService.getRecommendationsForClient(req.user.id, 3);
+      return res.status(200).json({ recommendations });
+    })
+  );
 
   router.get(
     '/screenings/search',

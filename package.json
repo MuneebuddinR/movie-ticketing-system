@@ -8,7 +8,8 @@
     "dev": "nodemon src/server.js",
     "test": "node --test",
     "lint": "node scripts/check-js.js",
-    "seed:demo": "node scripts/seed-demo-users.js"
+    "seed:demo": "node scripts/seed-demo-users.js",
+    "rebuild:embeddings": "node scripts/rebuild-movie-embeddings.js"
   },
   "repository": {
     "type": "git",

@@ -30,12 +30,22 @@ const theaterSchema = z.object({
   hasFancySound: z.coerce.boolean()
 });
 
+const localTimestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
+const timestampSchema = z.string().trim().refine(
+  (value) =>
+    localTimestampPattern.test(value) ||
+    z.string().datetime({ offset: true }).safeParse(value).success,
+  {
+    message: 'Invalid timestamp.'
+  }
+);
+
 const screeningSchema = z
   .object({
     movieId: z.coerce.number().int().positive(),
     theaterId: z.coerce.number().int().positive(),
-    startTime: z.string().datetime({ offset: true }),
-    endTime: z.string().datetime({ offset: true })
+    startTime: timestampSchema,
+    endTime: timestampSchema
   })
   .refine((value) => new Date(value.endTime) > new Date(value.startTime), {
     message: 'endTime must be after startTime.',
@@ -54,7 +64,7 @@ function parsePayload(schema, payload) {
   };
 }
 
-function createAdminApiRouter({ authMiddleware, adminService }) {
+function createAdminApiRouter({ authMiddleware, adminService, recommendationService }) {
   const router = express.Router();
   router.use(authMiddleware.requireAdmin);
 
@@ -189,6 +199,14 @@ function createAdminApiRouter({ authMiddleware, adminService }) {
     asyncHandler(async (_req, res) => {
       const movieAnalytics = await adminService.getMovieAnalytics();
       return res.status(200).json({ movieAnalytics });
+    })
+  );
+
+  router.post(
+    '/recommendations/rebuild-embeddings',
+    asyncHandler(async (_req, res) => {
+      const result = await recommendationService.rebuildMovieEmbeddings();
+      return res.status(200).json({ result });
     })
   );
 

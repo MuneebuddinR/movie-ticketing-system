@@ -152,3 +152,19 @@ td {
 .link-btn.danger {
   color: var(--danger);
 }
+
+.recommendation-list {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.recommendation-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem;
+  background: #f8fbff;
+}
+
+.recommendation-card h3 {
+  margin-top: 0;
+}

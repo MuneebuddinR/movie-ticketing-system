@@ -7,6 +7,15 @@ async function apiJson(url, options = {}) {
   return body;
 }
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const form = document.getElementById('payment-form');
   const cancelBtn = document.getElementById('payment-cancel');
@@ -57,9 +66,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const row = document.createElement('tr');
       row.innerHTML = `
         <td>${method.payment_method_id}</td>
-        <td>${method.payment_type}</td>
-        <td>${method.card_number}</td>
-        <td>${method.billing_address || '-'}</td>
+        <td>${escapeHtml(method.payment_type)}</td>
+        <td>${escapeHtml(method.card_number)}</td>
+        <td>${escapeHtml(method.billing_address || '-')}</td>
         <td>${new Date(method.created_at).toLocaleString()}</td>
         <td>
           <button class="link-btn" data-action="edit" data-id="${method.payment_method_id}">Edit</button>

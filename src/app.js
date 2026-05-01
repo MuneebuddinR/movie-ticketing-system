@@ -11,6 +11,7 @@ const { createClientApiRouter } = require('./routes/clientApi');
 const { ClientService } = require('./services/clientService');
 const { createAdminApiRouter } = require('./routes/adminApi');
 const { AdminService } = require('./services/adminService');
+const { RecommendationService } = require('./services/recommendationService');
 
 function wantsHtml(req) {
   return String(req.headers.accept || '').includes('text/html');
@@ -36,11 +37,60 @@ function getDatabaseSetupMessage(error) {
   return null;
 }
 
+function getSafeDatabaseRuleError(error) {
+  if (error?.code !== 'P0001') {
+    return null;
+  }
+
+  const message = String(error.message || '').toLowerCase();
+
+  if (message.includes('exceed capacity')) {
+    return {
+      statusCode: 409,
+      error: 'Not enough seats remain for that screening.'
+    };
+  }
+
+  if (message.includes('payment_method_id')) {
+    return {
+      statusCode: 400,
+      error: 'Selected payment method cannot be used for this purchase.'
+    };
+  }
+
+  if (message.includes('reward_tickets_applied')) {
+    return {
+      statusCode: 400,
+      error: 'Reward tickets require an enrolled client with available rewards.'
+    };
+  }
+
+  if (message.includes('opening hours') || message.includes('outside opening hours')) {
+    return {
+      statusCode: 400,
+      error: 'Screening time must be within configured cinema opening hours.'
+    };
+  }
+
+  if (message.includes('award must reference')) {
+    return {
+      statusCode: 400,
+      error: 'Award must reference an existing movie role.'
+    };
+  }
+
+  return {
+    statusCode: 400,
+    error: 'Request violates a database rule.'
+  };
+}
+
 function createApp(options = {}) {
   const userRepository = options.userRepository || new PostgresUserRepository();
   const authService = options.authService || new AuthService(userRepository);
   const clientService = options.clientService || new ClientService();
   const adminService = options.adminService || new AdminService();
+  const recommendationService = options.recommendationService || new RecommendationService();
 
   const authMiddleware = createAuthMiddleware({
     authService,
@@ -82,7 +132,8 @@ function createApp(options = {}) {
     '/client',
     createClientApiRouter({
       authMiddleware,
-      clientService
+      clientService,
+      recommendationService
     })
   );
 
@@ -90,7 +141,8 @@ function createApp(options = {}) {
     '/admin',
     createAdminApiRouter({
       authMiddleware,
-      adminService
+      adminService,
+      recommendationService
     })
   );
 
@@ -129,13 +181,14 @@ function createApp(options = {}) {
       });
     }
 
-    if (error?.code === 'P0001') {
-      return res.status(400).json({
-        error: error.message
+    const safeDatabaseRuleError = getSafeDatabaseRuleError(error);
+    if (safeDatabaseRuleError) {
+      return res.status(safeDatabaseRuleError.statusCode).json({
+        error: safeDatabaseRuleError.error
       });
     }
 
-    if (error?.code === '23514' || error?.code === '22P02') {
+    if (error?.code === '23514' || error?.code === '22P02' || error?.code === '22007' || error?.code === '23502') {
       return res.status(400).json({
         error: 'Validation failed for the submitted data.'
       });

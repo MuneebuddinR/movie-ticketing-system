@@ -28,12 +28,20 @@ function toDateTimeLocalValue(isoDateLike) {
   return local.toISOString().slice(0, 16);
 }
 
-function toIsoFromDateTimeLocal(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
+function toTimestampFromDateTimeLocal(value) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(value || ''))) {
     return null;
   }
-  return date.toISOString();
+  return `${value}:00`;
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }
 
 function formatCurrency(cents) {
@@ -162,10 +170,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const row = document.createElement('tr');
       row.innerHTML = `
         <td>${movie.movie_id}</td>
-        <td>${movie.title}</td>
+        <td>${escapeHtml(movie.title)}</td>
         <td>${toLocalDateInputValue(movie.release_date)}</td>
         <td>${movie.length_minutes}</td>
-        <td>${movie.original_language}</td>
+        <td>${escapeHtml(movie.original_language)}</td>
         <td>${movie.major_studio ? 'Yes' : 'No'}</td>
         <td>
           <button type="button" class="link-btn" data-entity="movie" data-action="edit" data-id="${movie.movie_id}">Edit</button>
@@ -210,7 +218,7 @@ document.addEventListener('DOMContentLoaded', () => {
     screeningsBody.innerHTML = '';
 
     if (!state.screenings.length) {
-      screeningsBody.innerHTML = '<tr><td colspan="6">No screenings yet.</td></tr>';
+      screeningsBody.innerHTML = '<tr><td colspan="7">No screenings yet.</td></tr>';
       return;
     }
 
@@ -218,10 +226,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const row = document.createElement('tr');
       row.innerHTML = `
         <td>${screening.screening_id}</td>
-        <td>#${screening.movie_id} - ${screening.movie_title || 'Unknown'}</td>
+        <td>#${screening.movie_id} - ${escapeHtml(screening.movie_title || 'Unknown')}</td>
         <td>${screening.theater_id}</td>
         <td>${new Date(screening.start_time).toLocaleString()}</td>
         <td>${new Date(screening.end_time).toLocaleString()}</td>
+        <td>${screening.remaining_seats} / ${screening.max_occupancy}</td>
         <td>
           <button type="button" class="link-btn" data-entity="screening" data-action="edit" data-id="${screening.screening_id}">Edit</button>
           <button type="button" class="link-btn danger" data-entity="screening" data-action="delete" data-id="${screening.screening_id}">Delete</button>
@@ -246,7 +255,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const row = document.createElement('tr');
       row.innerHTML = `
         <td>${metric.movie_id}</td>
-        <td>${metric.title}</td>
+        <td>${escapeHtml(metric.title)}</td>
         <td>${toLocalDateInputValue(metric.release_date) || '-'}</td>
         <td>${metric.length_minutes} min</td>
         <td>${metric.screenings_count}</td>
@@ -476,9 +485,9 @@ document.addEventListener('DOMContentLoaded', () => {
       event.preventDefault();
       setMessages(screeningError, screeningSuccess, '', '');
 
-      const startIso = toIsoFromDateTimeLocal(screeningStartTimeInput?.value);
-      const endIso = toIsoFromDateTimeLocal(screeningEndTimeInput?.value);
-      if (!startIso || !endIso) {
+      const startTime = toTimestampFromDateTimeLocal(screeningStartTimeInput?.value);
+      const endTime = toTimestampFromDateTimeLocal(screeningEndTimeInput?.value);
+      if (!startTime || !endTime) {
         setMessages(screeningError, screeningSuccess, 'Invalid date/time value.', '');
         return;
       }
@@ -486,8 +495,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const payload = {
         movieId: Number(screeningMovieSelect?.value),
         theaterId: Number(screeningTheaterSelect?.value),
-        startTime: startIso,
-        endTime: endIso
+        startTime,
+        endTime
       };
 
       const editId = state.editingScreeningId;

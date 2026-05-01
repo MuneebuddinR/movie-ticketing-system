@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= title %></title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <%- include('partials/nav') %>
+    <main class="container wide">
+      <section class="card">
+        <h1>Movie Recommendations</h1>
+        <p class="notice">
+          These recommendations compare your saved movie interests with embedded movie metadata and return the three closest matches.
+        </p>
+        <button class="primary" id="recommendation-refresh" type="button">Refresh Recommendations</button>
+        <p class="error" data-recommendation-error></p>
+        <p class="notice" data-recommendation-success></p>
+      </section>
+
+      <section class="card section-gap">
+        <h2>Your Top Matches</h2>
+        <div id="recommendations-list" class="recommendation-list"></div>
+      </section>
+    </main>
+    <script src="/auth.js"></script>
+    <script src="/recommendations.js"></script>
+  </body>
+</html>

@@ -122,6 +122,26 @@ class AdminService {
   }
 
   async updateTheater(theaterId, { maxOccupancy, is3d, hasFancySound }) {
+    const capacityResult = await db.query(
+      `
+      SELECT screening_id, sold_tickets
+      FROM screening_availability
+      WHERE theater_id = $1
+        AND sold_tickets > $2
+      ORDER BY sold_tickets DESC
+      LIMIT 1
+      `,
+      [theaterId, maxOccupancy]
+    );
+
+    if (capacityResult.rowCount > 0) {
+      const error = new Error(
+        'Cannot set theater capacity below tickets already sold for an existing screening.'
+      );
+      error.statusCode = 409;
+      throw error;
+    }
+
     const result = await db.query(
       `
       UPDATE theater
@@ -152,15 +172,19 @@ class AdminService {
     const result = await db.query(
       `
       SELECT
-        s.screening_id,
-        s.movie_id,
-        m.title AS movie_title,
-        s.theater_id,
-        s.start_time,
-        s.end_time
-      FROM screening s
-      JOIN movie m ON m.movie_id = s.movie_id
-      ORDER BY s.start_time DESC, s.screening_id DESC
+        sa.screening_id,
+        sa.movie_id,
+        sa.title AS movie_title,
+        sa.theater_id,
+        sa.start_time,
+        sa.end_time,
+        sa.max_occupancy,
+        sa.sold_tickets,
+        sa.remaining_seats,
+        sa.occupancy_rate_pct,
+        sa.current_unit_price_cents
+      FROM screening_availability sa
+      ORDER BY sa.start_time DESC, sa.screening_id DESC
       `
     );
     return result.rows;

@@ -158,6 +158,17 @@ CREATE TABLE IF NOT EXISTS cinema_opening_hours (
     CHECK (opens_at < closes_at)
 );
 
+INSERT INTO cinema_opening_hours (day_of_week, opens_at, closes_at)
+VALUES
+    (0, TIME '09:00', TIME '23:59'),
+    (1, TIME '09:00', TIME '23:59'),
+    (2, TIME '09:00', TIME '23:59'),
+    (3, TIME '09:00', TIME '23:59'),
+    (4, TIME '09:00', TIME '23:59'),
+    (5, TIME '09:00', TIME '23:59'),
+    (6, TIME '09:00', TIME '23:59')
+ON CONFLICT (day_of_week) DO NOTHING;
+
 -- =========================
 -- Movies / languages
 -- =========================
@@ -541,7 +552,14 @@ SELECT
     c.full_name,
     c.reward_program_enrolled,
     COALESCE(SUM(ts.quantity), 0) AS total_tickets_bought,
-    FLOOR(COALESCE(SUM(ts.quantity), 0) / 10.0)::INTEGER AS free_tickets_earned
+    COALESCE(SUM(ts.quantity - ts.reward_tickets_applied), 0) AS paid_tickets_bought,
+    COALESCE(SUM(ts.reward_tickets_applied), 0) AS free_tickets_used,
+    FLOOR(COALESCE(SUM(ts.quantity - ts.reward_tickets_applied), 0) / 10.0)::INTEGER AS free_tickets_earned,
+    GREATEST(
+        0,
+        FLOOR(COALESCE(SUM(ts.quantity - ts.reward_tickets_applied), 0) / 10.0)::INTEGER
+        - COALESCE(SUM(ts.reward_tickets_applied), 0)::INTEGER
+    ) AS free_tickets_available
 FROM client c
 LEFT JOIN ticket_sale ts
        ON ts.client_id = c.client_id
@@ -556,4 +574,3 @@ SELECT
     MAX(ts.purchased_at) AS last_sale_at
 FROM ticket_sale ts
 GROUP BY ts.screening_id;
-

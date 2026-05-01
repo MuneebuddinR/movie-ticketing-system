@@ -85,6 +85,12 @@ function createPagesRouter({ authMiddleware, clientService }) {
     });
   });
 
+  router.get('/recommendations', authMiddleware.requireClient, (req, res) => {
+    return res.render('recommendations', {
+      title: 'Movie Recommendations'
+    });
+  });
+
   return router;
 }
 
