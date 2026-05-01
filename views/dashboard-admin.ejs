@@ -13,6 +13,9 @@
         <h1>Admin Dashboard</h1>
         <p>Welcome, <strong><%= currentUser.email %></strong>.</p>
         <p class="notice">This page is role-protected and available only to authenticated admins.</p>
+        <div class="grid">
+          <a href="/admin/catalog">Manage Movies, Theaters, and Screenings</a>
+        </div>
       </section>
     </main>
     <script src="/auth.js"></script>

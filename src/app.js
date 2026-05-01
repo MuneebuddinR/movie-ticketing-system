@@ -9,6 +9,8 @@ const { createAuthRouter } = require('./routes/authApi');
 const { createPagesRouter } = require('./routes/pages');
 const { createClientApiRouter } = require('./routes/clientApi');
 const { ClientService } = require('./services/clientService');
+const { createAdminApiRouter } = require('./routes/adminApi');
+const { AdminService } = require('./services/adminService');
 
 function wantsHtml(req) {
   return String(req.headers.accept || '').includes('text/html');
@@ -18,6 +20,7 @@ function createApp(options = {}) {
   const userRepository = options.userRepository || new PostgresUserRepository();
   const authService = options.authService || new AuthService(userRepository);
   const clientService = options.clientService || new ClientService();
+  const adminService = options.adminService || new AdminService();
 
   const authMiddleware = createAuthMiddleware({
     authService,
@@ -63,6 +66,14 @@ function createApp(options = {}) {
     })
   );
 
+  app.use(
+    '/admin',
+    createAdminApiRouter({
+      authMiddleware,
+      adminService
+    })
+  );
+
   app.use(createPagesRouter({ authMiddleware }));
 
   app.use((req, res) => {
@@ -98,6 +109,19 @@ function createApp(options = {}) {
     if (error?.code === '23505') {
       return res.status(409).json({
         error: 'Duplicate record already exists.'
+      });
+    }
+
+    if (error?.code === '23503') {
+      return res.status(409).json({
+        error: 'Cannot delete or update this record because other data depends on it.'
+      });
+    }
+
+    if (error?.code === '23P01') {
+      return res.status(409).json({
+        error:
+          'Warning: this screening overlaps with another screening at the same theater. Please choose a different time.'
       });
     }
 

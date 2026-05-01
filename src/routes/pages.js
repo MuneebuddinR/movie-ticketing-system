@@ -46,6 +46,12 @@ function createPagesRouter({ authMiddleware }) {
     });
   });
 
+  router.get('/admin/catalog', authMiddleware.requireAdmin, (req, res) => {
+    return res.render('admin-catalog', {
+      title: 'Admin Catalog Management'
+    });
+  });
+
   router.get('/movies/search', authMiddleware.requireClient, (req, res) => {
     return res.render('placeholder', {
       title: 'Movie Search (Person 2 Area)',
