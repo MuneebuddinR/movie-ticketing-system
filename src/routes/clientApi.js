@@ -18,8 +18,6 @@ const bookingSchema = z.object({
   rewardTicketsApplied: z.coerce.number().int().min(0).optional().default(0)
 });
 
-<<<<<<< HEAD
-=======
 const screeningSearchSchema = z.object({
   title: z.string().trim().max(120).optional().default(''),
   metadata: z.string().trim().max(120).optional().default(''),
@@ -30,7 +28,6 @@ const screeningSearchSchema = z.object({
   includePast: z.coerce.boolean().optional().default(false)
 });
 
->>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
 function validatePaymentPayload(payload) {
   if (!payload) {
     return 'Missing payment payload.';
@@ -60,8 +57,6 @@ function createClientApiRouter({ authMiddleware, clientService }) {
   const router = express.Router();
   router.use(authMiddleware.requireClient);
 
-<<<<<<< HEAD
-=======
   async function searchScreenings(req, res) {
     const parsed = screeningSearchSchema.safeParse(req.query);
     if (!parsed.success) {
@@ -99,7 +94,6 @@ function createClientApiRouter({ authMiddleware, clientService }) {
     })
   );
 
->>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
   router.get(
     '/payments',
     asyncHandler(async (req, res) => {

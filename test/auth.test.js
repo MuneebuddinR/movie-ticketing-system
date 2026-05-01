@@ -117,15 +117,11 @@ function buildAppWithMocks({ clientService }) {
   });
 }
 
-<<<<<<< HEAD
-=======
 function buildAppWithRepository(userRepository) {
   return createApp({
     userRepository
   });
 }
-
->>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
 async function jsonRequest(app, { method, url, body, cookie, accept = 'application/json' }) {
   const headers = {
     accept
@@ -304,8 +300,6 @@ test('duplicate email is rejected', async () => {
   assert.equal(second.body.error, 'An account with this email already exists.');
 });
 
-<<<<<<< HEAD
-=======
 test('database setup errors return an actionable message', async () => {
   const databaseError = new Error('password authentication failed for user "postgres"');
   databaseError.code = '28P01';
@@ -336,8 +330,6 @@ test('database setup errors return an actionable message', async () => {
     'Database login failed. Set DB_USER and DB_PASSWORD in .env to match your local PostgreSQL account.'
   );
 });
-
->>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
 test('unauthenticated user is blocked from protected routes', async () => {
   const app = buildApp();
 
@@ -488,9 +480,6 @@ test('client can access payment and reward endpoints', async () => {
   });
   assert.equal(deletePayment.status, 200);
 });
-<<<<<<< HEAD
-=======
-
 test('client can search screenings and view availability', async () => {
   const serviceCalls = [];
   const mockClientService = {
@@ -691,4 +680,3 @@ test('ticket booking returns confirmed sale details', async () => {
   assert.equal(response.body.sale.saleId, 90);
   assert.equal(response.body.sale.totalAmountCents, 3600);
 });
->>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8

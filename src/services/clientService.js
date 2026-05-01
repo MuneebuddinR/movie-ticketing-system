@@ -1,17 +1,12 @@
 const db = require('../db/pool');
 
 class ClientService {
-<<<<<<< HEAD
-  async listPaymentMethods(clientId) {
-    const result = await db.query(
-=======
   constructor(database = db) {
     this.db = database;
   }
 
   async listPaymentMethods(clientId) {
     const result = await this.db.query(
->>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
       `
       SELECT
         payment_method_id,
@@ -30,11 +25,7 @@ class ClientService {
   }
 
   async createPaymentMethod(clientId, { paymentType, cardNumber, billingAddress }) {
-<<<<<<< HEAD
-    const result = await db.query(
-=======
     const result = await this.db.query(
->>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
       `
       INSERT INTO payment_method (client_id, payment_type, card_number, billing_address)
       VALUES ($1, $2, $3, $4)
@@ -46,11 +37,7 @@ class ClientService {
   }
 
   async updatePaymentMethod(clientId, paymentMethodId, { paymentType, cardNumber, billingAddress }) {
-<<<<<<< HEAD
-    const result = await db.query(
-=======
     const result = await this.db.query(
->>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
       `
       UPDATE payment_method
       SET payment_type = $3,
@@ -66,11 +53,7 @@ class ClientService {
   }
 
   async deletePaymentMethod(clientId, paymentMethodId) {
-<<<<<<< HEAD
-    const result = await db.query(
-=======
     const result = await this.db.query(
->>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
       `
       DELETE FROM payment_method
       WHERE payment_method_id = $1
@@ -82,9 +65,6 @@ class ClientService {
     return result.rowCount > 0;
   }
 
-<<<<<<< HEAD
-  async getRewardStatus(clientId, queryExecutor = db) {
-=======
   async searchScreenings({
     title,
     metadata,
@@ -260,7 +240,6 @@ class ClientService {
   }
 
   async getRewardStatus(clientId, queryExecutor = this.db) {
->>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
     const result = await queryExecutor.query(
       `
       SELECT
@@ -299,11 +278,7 @@ class ClientService {
   }
 
   async bookTickets(clientId, { screeningId, paymentMethodId, quantity, rewardTicketsApplied }) {
-<<<<<<< HEAD
-    return db.withTransaction(async (trx) => {
-=======
     return this.db.withTransaction(async (trx) => {
->>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
       await trx.query(
         `
         SELECT client_id
@@ -352,11 +327,6 @@ class ClientService {
         [screeningId, clientId, paymentMethodId, quantity, rewardTicketsApplied]
       );
 
-<<<<<<< HEAD
-      return result.rows[0];
-    });
-  }
-=======
       return this.toTicketSale(result.rows[0]);
     });
   }
@@ -397,7 +367,6 @@ class ClientService {
       purchasedAt: row.purchased_at
     };
   }
->>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
 }
 
 module.exports = {

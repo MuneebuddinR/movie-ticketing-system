@@ -1,14 +1,10 @@
 const express = require('express');
 
-<<<<<<< HEAD
-function createPagesRouter({ authMiddleware }) {
-=======
 function wantsJson(req) {
   return String(req.headers.accept || '').includes('application/json');
 }
 
 function createPagesRouter({ authMiddleware, clientService }) {
->>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
   const router = express.Router();
 
   router.get('/', (req, res) => {
@@ -54,20 +50,12 @@ function createPagesRouter({ authMiddleware, clientService }) {
     });
   });
 
-<<<<<<< HEAD
   router.get('/admin/catalog', authMiddleware.requireAdmin, (req, res) => {
     return res.render('admin-catalog', {
       title: 'Admin Catalog Management'
     });
   });
 
-  router.get('/movies/search', authMiddleware.requireClient, (req, res) => {
-    return res.render('placeholder', {
-      title: 'Movie Search (Person 2 Area)',
-      heading: 'Movie Search Placeholder',
-      message:
-        'Person 2 will implement movie search, seat availability, and ticket-booking logic here.'
-=======
   router.get('/movies/search', authMiddleware.requireClient, async (req, res, next) => {
     if (wantsJson(req)) {
       try {
@@ -88,7 +76,6 @@ function createPagesRouter({ authMiddleware, clientService }) {
 
     return res.render('movies-search', {
       title: 'Movie Search and Booking'
->>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
     });
   });
 
