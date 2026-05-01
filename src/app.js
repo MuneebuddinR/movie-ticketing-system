@@ -9,18 +9,35 @@ const { createAuthRouter } = require('./routes/authApi');
 const { createPagesRouter } = require('./routes/pages');
 const { createClientApiRouter } = require('./routes/clientApi');
 const { ClientService } = require('./services/clientService');
-const { createAdminApiRouter } = require('./routes/adminApi');
-const { AdminService } = require('./services/adminService');
 
 function wantsHtml(req) {
   return String(req.headers.accept || '').includes('text/html');
+}
+
+function getDatabaseSetupMessage(error) {
+  if (error?.code === 'ECONNREFUSED') {
+    return 'Database connection failed. Make sure PostgreSQL is running and your .env database host and port are correct.';
+  }
+
+  if (error?.code === '28P01') {
+    return 'Database login failed. Set DB_USER and DB_PASSWORD in .env to match your local PostgreSQL account.';
+  }
+
+  if (error?.code === '3D000') {
+    return 'Database does not exist. Create the movie_ticketing database, then apply movie_ticketing_schema.sql.';
+  }
+
+  if (error?.code === '42P01') {
+    return 'Database tables are missing. Apply movie_ticketing_schema.sql before using login or registration.';
+  }
+
+  return null;
 }
 
 function createApp(options = {}) {
   const userRepository = options.userRepository || new PostgresUserRepository();
   const authService = options.authService || new AuthService(userRepository);
   const clientService = options.clientService || new ClientService();
-  const adminService = options.adminService || new AdminService();
 
   const authMiddleware = createAuthMiddleware({
     authService,
@@ -66,15 +83,7 @@ function createApp(options = {}) {
     })
   );
 
-  app.use(
-    '/admin',
-    createAdminApiRouter({
-      authMiddleware,
-      adminService
-    })
-  );
-
-  app.use(createPagesRouter({ authMiddleware }));
+  app.use(createPagesRouter({ authMiddleware, clientService }));
 
   app.use((req, res) => {
     if (wantsHtml(req)) {
@@ -93,6 +102,21 @@ function createApp(options = {}) {
   app.use((error, req, res, _next) => {
     const statusCode = Number(error.statusCode || error.status || 500);
     const safeMessage = statusCode >= 500 ? 'Internal server error.' : error.message;
+    const databaseSetupMessage = getDatabaseSetupMessage(error);
+
+    if (databaseSetupMessage) {
+      if (wantsHtml(req)) {
+        return res.status(503).render('error', {
+          title: 'Database Setup Needed',
+          heading: 'Database Setup Needed',
+          message: databaseSetupMessage
+        });
+      }
+
+      return res.status(503).json({
+        error: databaseSetupMessage
+      });
+    }
 
     if (error?.code === 'P0001') {
       return res.status(400).json({
@@ -109,19 +133,6 @@ function createApp(options = {}) {
     if (error?.code === '23505') {
       return res.status(409).json({
         error: 'Duplicate record already exists.'
-      });
-    }
-
-    if (error?.code === '23503') {
-      return res.status(409).json({
-        error: 'Cannot delete or update this record because other data depends on it.'
-      });
-    }
-
-    if (error?.code === '23P01') {
-      return res.status(409).json({
-        error:
-          'Warning: this screening overlaps with another screening at the same theater. Please choose a different time.'
       });
     }
 

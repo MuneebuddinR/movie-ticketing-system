@@ -117,6 +117,15 @@ function buildAppWithMocks({ clientService }) {
   });
 }
 
+<<<<<<< HEAD
+=======
+function buildAppWithRepository(userRepository) {
+  return createApp({
+    userRepository
+  });
+}
+
+>>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
 async function jsonRequest(app, { method, url, body, cookie, accept = 'application/json' }) {
   const headers = {
     accept
@@ -295,6 +304,40 @@ test('duplicate email is rejected', async () => {
   assert.equal(second.body.error, 'An account with this email already exists.');
 });
 
+<<<<<<< HEAD
+=======
+test('database setup errors return an actionable message', async () => {
+  const databaseError = new Error('password authentication failed for user "postgres"');
+  databaseError.code = '28P01';
+
+  const app = buildAppWithRepository({
+    async createClientUser() {
+      throw databaseError;
+    },
+    async findPublicUserById() {
+      return null;
+    }
+  });
+
+  const response = await jsonRequest(app, {
+    method: 'POST',
+    url: '/auth/register/client',
+    body: {
+      email: 'db.error@example.com',
+      password: 'ClientPass123!',
+      fullName: 'DB Error',
+      address: '1 Config Way'
+    }
+  });
+
+  assert.equal(response.status, 503);
+  assert.equal(
+    response.body.error,
+    'Database login failed. Set DB_USER and DB_PASSWORD in .env to match your local PostgreSQL account.'
+  );
+});
+
+>>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
 test('unauthenticated user is blocked from protected routes', async () => {
   const app = buildApp();
 
@@ -445,3 +488,207 @@ test('client can access payment and reward endpoints', async () => {
   });
   assert.equal(deletePayment.status, 200);
 });
+<<<<<<< HEAD
+=======
+
+test('client can search screenings and view availability', async () => {
+  const serviceCalls = [];
+  const mockClientService = {
+    async searchScreenings(filters) {
+      serviceCalls.push(filters);
+      return [
+        {
+          screeningId: 7,
+          movieId: 3,
+          title: 'Database Nights',
+          theaterId: 2,
+          startTime: '2026-05-05T19:00:00.000Z',
+          endTime: '2026-05-05T21:00:00.000Z',
+          unitPriceCents: 1800,
+          remainingSeats: 42,
+          maxOccupancy: 80
+        }
+      ];
+    },
+    async getScreeningAvailability(screeningId) {
+      return {
+        screeningId,
+        movieId: 3,
+        title: 'Database Nights',
+        theaterId: 2,
+        unitPriceCents: 1800,
+        remainingSeats: 42,
+        maxOccupancy: 80
+      };
+    }
+  };
+
+  const app = buildAppWithMocks({
+    clientService: mockClientService
+  });
+
+  const register = await jsonRequest(app, {
+    method: 'POST',
+    url: '/auth/register/client',
+    body: {
+      email: 'screening.client@example.com',
+      password: 'ClientPass123!',
+      fullName: 'Screening Client',
+      address: '25 Movie Rd'
+    }
+  });
+  const cookie = firstCookieValue(register);
+
+  const search = await jsonRequest(app, {
+    method: 'GET',
+    url: '/client/screenings/search?title=database&metadata=director&dateFrom=2026-05-01&timeFrom=18:00',
+    cookie
+  });
+
+  assert.equal(search.status, 200);
+  assert.equal(search.body.screenings[0].screeningId, 7);
+  assert.equal(search.body.screenings[0].remainingSeats, 42);
+  assert.equal(serviceCalls[0].title, 'database');
+  assert.equal(serviceCalls[0].metadata, 'director');
+  assert.equal(serviceCalls[0].dateFrom, '2026-05-01');
+  assert.equal(serviceCalls[0].timeFrom, '18:00');
+
+  const availability = await jsonRequest(app, {
+    method: 'GET',
+    url: '/client/screenings/7',
+    cookie
+  });
+
+  assert.equal(availability.status, 200);
+  assert.equal(availability.body.screening.unitPriceCents, 1800);
+});
+
+test('movies search JSON route uses the same screening search service', async () => {
+  const mockClientService = {
+    async searchScreenings(filters) {
+      return [
+        {
+          screeningId: 8,
+          title: filters.title,
+          unitPriceCents: 1500,
+          remainingSeats: 12
+        }
+      ];
+    }
+  };
+
+  const app = buildAppWithMocks({
+    clientService: mockClientService
+  });
+
+  const register = await jsonRequest(app, {
+    method: 'POST',
+    url: '/auth/register/client',
+    body: {
+      email: 'movies.search@example.com',
+      password: 'ClientPass123!',
+      fullName: 'Movie Search',
+      address: '9 Query Ln'
+    }
+  });
+
+  const response = await jsonRequest(app, {
+    method: 'GET',
+    url: '/movies/search?title=arrival',
+    cookie: firstCookieValue(register)
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.body.screenings[0].title, 'arrival');
+});
+
+test('ticket booking validates payload before creating a sale', async () => {
+  let bookingWasCalled = false;
+  const mockClientService = {
+    async bookTickets() {
+      bookingWasCalled = true;
+      return {};
+    }
+  };
+
+  const app = buildAppWithMocks({
+    clientService: mockClientService
+  });
+
+  const register = await jsonRequest(app, {
+    method: 'POST',
+    url: '/auth/register/client',
+    body: {
+      email: 'invalid.booking@example.com',
+      password: 'ClientPass123!',
+      fullName: 'Invalid Booking',
+      address: '404 Capacity Ct'
+    }
+  });
+
+  const response = await jsonRequest(app, {
+    method: 'POST',
+    url: '/client/tickets/book',
+    cookie: firstCookieValue(register),
+    body: {
+      screeningId: 1,
+      paymentMethodId: 2,
+      quantity: 2,
+      rewardTicketsApplied: 3
+    }
+  });
+
+  assert.equal(response.status, 400);
+  assert.equal(response.body.error, 'rewardTicketsApplied cannot exceed quantity.');
+  assert.equal(bookingWasCalled, false);
+});
+
+test('ticket booking returns confirmed sale details', async () => {
+  const mockClientService = {
+    async bookTickets(clientId, payload) {
+      return {
+        saleId: 90,
+        clientId,
+        screeningId: payload.screeningId,
+        paymentMethodId: payload.paymentMethodId,
+        quantity: payload.quantity,
+        rewardTicketsApplied: payload.rewardTicketsApplied,
+        unitPriceCents: 1800,
+        totalAmountCents: 3600,
+        purchasedAt: '2026-05-05T20:00:00.000Z'
+      };
+    }
+  };
+
+  const app = buildAppWithMocks({
+    clientService: mockClientService
+  });
+
+  const register = await jsonRequest(app, {
+    method: 'POST',
+    url: '/auth/register/client',
+    body: {
+      email: 'valid.booking@example.com',
+      password: 'ClientPass123!',
+      fullName: 'Valid Booking',
+      address: '123 Ticket St'
+    }
+  });
+
+  const response = await jsonRequest(app, {
+    method: 'POST',
+    url: '/client/tickets/book',
+    cookie: firstCookieValue(register),
+    body: {
+      screeningId: 7,
+      paymentMethodId: 12,
+      quantity: 2,
+      rewardTicketsApplied: 0
+    }
+  });
+
+  assert.equal(response.status, 201);
+  assert.equal(response.body.sale.saleId, 90);
+  assert.equal(response.body.sale.totalAmountCents, 3600);
+});
+>>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8

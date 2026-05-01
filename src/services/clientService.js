@@ -1,8 +1,17 @@
 const db = require('../db/pool');
 
 class ClientService {
+<<<<<<< HEAD
   async listPaymentMethods(clientId) {
     const result = await db.query(
+=======
+  constructor(database = db) {
+    this.db = database;
+  }
+
+  async listPaymentMethods(clientId) {
+    const result = await this.db.query(
+>>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
       `
       SELECT
         payment_method_id,
@@ -21,7 +30,11 @@ class ClientService {
   }
 
   async createPaymentMethod(clientId, { paymentType, cardNumber, billingAddress }) {
+<<<<<<< HEAD
     const result = await db.query(
+=======
+    const result = await this.db.query(
+>>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
       `
       INSERT INTO payment_method (client_id, payment_type, card_number, billing_address)
       VALUES ($1, $2, $3, $4)
@@ -33,7 +46,11 @@ class ClientService {
   }
 
   async updatePaymentMethod(clientId, paymentMethodId, { paymentType, cardNumber, billingAddress }) {
+<<<<<<< HEAD
     const result = await db.query(
+=======
+    const result = await this.db.query(
+>>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
       `
       UPDATE payment_method
       SET payment_type = $3,
@@ -49,7 +66,11 @@ class ClientService {
   }
 
   async deletePaymentMethod(clientId, paymentMethodId) {
+<<<<<<< HEAD
     const result = await db.query(
+=======
+    const result = await this.db.query(
+>>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
       `
       DELETE FROM payment_method
       WHERE payment_method_id = $1
@@ -61,7 +82,185 @@ class ClientService {
     return result.rowCount > 0;
   }
 
+<<<<<<< HEAD
   async getRewardStatus(clientId, queryExecutor = db) {
+=======
+  async searchScreenings({
+    title,
+    metadata,
+    dateFrom,
+    dateTo,
+    timeFrom,
+    timeTo,
+    includePast = false
+  }) {
+    const values = [];
+    const conditions = [];
+
+    if (!includePast) {
+      conditions.push('sa.start_time >= CURRENT_TIMESTAMP');
+    }
+
+    if (title) {
+      values.push(`%${title.toLowerCase()}%`);
+      conditions.push(`lower(sa.title) LIKE $${values.length}`);
+    }
+
+    if (metadata) {
+      values.push(`%${metadata.toLowerCase()}%`);
+      conditions.push(`
+        (
+          lower(m.original_language) LIKE $${values.length}
+          OR EXISTS (
+            SELECT 1
+            FROM movie_alt_language metadata_lang
+            WHERE metadata_lang.movie_id = sa.movie_id
+              AND lower(metadata_lang.language) LIKE $${values.length}
+          )
+          OR EXISTS (
+            SELECT 1
+            FROM movie_role metadata_role
+            JOIN person metadata_person ON metadata_person.person_id = metadata_role.person_id
+            WHERE metadata_role.movie_id = sa.movie_id
+              AND (
+                lower(metadata_person.full_name) LIKE $${values.length}
+                OR lower(metadata_role.role_type::text) LIKE $${values.length}
+                OR lower(COALESCE(metadata_role.character_name, '')) LIKE $${values.length}
+              )
+          )
+        )
+      `);
+    }
+
+    if (dateFrom) {
+      values.push(dateFrom);
+      conditions.push(`sa.start_time::date >= $${values.length}::date`);
+    }
+
+    if (dateTo) {
+      values.push(dateTo);
+      conditions.push(`sa.start_time::date <= $${values.length}::date`);
+    }
+
+    if (timeFrom) {
+      values.push(timeFrom);
+      conditions.push(`sa.start_time::time >= $${values.length}::time`);
+    }
+
+    if (timeTo) {
+      values.push(timeTo);
+      conditions.push(`sa.start_time::time <= $${values.length}::time`);
+    }
+
+    const whereClause = conditions.length ? `WHERE ${conditions.join('\n        AND ')}` : '';
+
+    const result = await this.db.query(
+      `
+      SELECT
+        sa.screening_id,
+        sa.movie_id,
+        sa.title,
+        m.release_date,
+        m.length_minutes,
+        m.original_language,
+        sa.theater_id,
+        sa.max_occupancy,
+        sa.start_time,
+        sa.end_time,
+        sa.is_3d,
+        sa.has_fancy_sound,
+        sa.current_unit_price_cents,
+        sa.sold_tickets,
+        sa.remaining_seats,
+        sa.occupancy_rate_pct,
+        COALESCE(string_agg(DISTINCT mal.language, ', ') FILTER (WHERE mal.language IS NOT NULL), '') AS alternate_languages,
+        COALESCE(string_agg(DISTINCT p.full_name, ', ') FILTER (WHERE p.full_name IS NOT NULL), '') AS contributors
+      FROM screening_availability sa
+      JOIN movie m ON m.movie_id = sa.movie_id
+      LEFT JOIN movie_alt_language mal ON mal.movie_id = sa.movie_id
+      LEFT JOIN movie_role mr ON mr.movie_id = sa.movie_id
+      LEFT JOIN person p ON p.person_id = mr.person_id
+      ${whereClause}
+      GROUP BY
+        sa.screening_id,
+        sa.movie_id,
+        sa.title,
+        m.release_date,
+        m.length_minutes,
+        m.original_language,
+        sa.theater_id,
+        sa.max_occupancy,
+        sa.start_time,
+        sa.end_time,
+        sa.is_3d,
+        sa.has_fancy_sound,
+        sa.current_unit_price_cents,
+        sa.sold_tickets,
+        sa.remaining_seats,
+        sa.occupancy_rate_pct
+      ORDER BY sa.start_time ASC, sa.title ASC
+      LIMIT 100
+      `,
+      values
+    );
+
+    return result.rows.map((row) => this.toScreeningResult(row));
+  }
+
+  async getScreeningAvailability(screeningId) {
+    const result = await this.db.query(
+      `
+      SELECT
+        sa.screening_id,
+        sa.movie_id,
+        sa.title,
+        m.release_date,
+        m.length_minutes,
+        m.original_language,
+        sa.theater_id,
+        sa.max_occupancy,
+        sa.start_time,
+        sa.end_time,
+        sa.is_3d,
+        sa.has_fancy_sound,
+        sa.current_unit_price_cents,
+        sa.sold_tickets,
+        sa.remaining_seats,
+        sa.occupancy_rate_pct,
+        COALESCE(string_agg(DISTINCT mal.language, ', ') FILTER (WHERE mal.language IS NOT NULL), '') AS alternate_languages,
+        COALESCE(string_agg(DISTINCT p.full_name, ', ') FILTER (WHERE p.full_name IS NOT NULL), '') AS contributors
+      FROM screening_availability sa
+      JOIN movie m ON m.movie_id = sa.movie_id
+      LEFT JOIN movie_alt_language mal ON mal.movie_id = sa.movie_id
+      LEFT JOIN movie_role mr ON mr.movie_id = sa.movie_id
+      LEFT JOIN person p ON p.person_id = mr.person_id
+      WHERE sa.screening_id = $1
+      GROUP BY
+        sa.screening_id,
+        sa.movie_id,
+        sa.title,
+        m.release_date,
+        m.length_minutes,
+        m.original_language,
+        sa.theater_id,
+        sa.max_occupancy,
+        sa.start_time,
+        sa.end_time,
+        sa.is_3d,
+        sa.has_fancy_sound,
+        sa.current_unit_price_cents,
+        sa.sold_tickets,
+        sa.remaining_seats,
+        sa.occupancy_rate_pct
+      `,
+      [screeningId]
+    );
+
+    return result.rows[0] ? this.toScreeningResult(result.rows[0]) : null;
+  }
+
+  async getRewardStatus(clientId, queryExecutor = this.db) {
+>>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
     const result = await queryExecutor.query(
       `
       SELECT
@@ -100,7 +299,11 @@ class ClientService {
   }
 
   async bookTickets(clientId, { screeningId, paymentMethodId, quantity, rewardTicketsApplied }) {
+<<<<<<< HEAD
     return db.withTransaction(async (trx) => {
+=======
+    return this.db.withTransaction(async (trx) => {
+>>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
       await trx.query(
         `
         SELECT client_id
@@ -149,9 +352,52 @@ class ClientService {
         [screeningId, clientId, paymentMethodId, quantity, rewardTicketsApplied]
       );
 
+<<<<<<< HEAD
       return result.rows[0];
     });
   }
+=======
+      return this.toTicketSale(result.rows[0]);
+    });
+  }
+
+  toScreeningResult(row) {
+    return {
+      screeningId: Number(row.screening_id),
+      movieId: Number(row.movie_id),
+      title: row.title,
+      releaseDate: row.release_date,
+      lengthMinutes: Number(row.length_minutes),
+      originalLanguage: row.original_language,
+      alternateLanguages: row.alternate_languages || '',
+      contributors: row.contributors || '',
+      theaterId: Number(row.theater_id),
+      maxOccupancy: Number(row.max_occupancy),
+      startTime: row.start_time,
+      endTime: row.end_time,
+      is3d: row.is_3d,
+      hasFancySound: row.has_fancy_sound,
+      unitPriceCents: Number(row.current_unit_price_cents),
+      soldTickets: Number(row.sold_tickets),
+      remainingSeats: Number(row.remaining_seats),
+      occupancyRatePct: Number(row.occupancy_rate_pct)
+    };
+  }
+
+  toTicketSale(row) {
+    return {
+      saleId: Number(row.sale_id),
+      screeningId: Number(row.screening_id),
+      clientId: Number(row.client_id),
+      paymentMethodId: Number(row.payment_method_id),
+      quantity: Number(row.quantity),
+      rewardTicketsApplied: Number(row.reward_tickets_applied),
+      unitPriceCents: Number(row.unit_price_cents),
+      totalAmountCents: Number(row.total_amount_cents),
+      purchasedAt: row.purchased_at
+    };
+  }
+>>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
 }
 
 module.exports = {

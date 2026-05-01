@@ -7,6 +7,17 @@ function parseInteger(value, fallback) {
   return Number.isNaN(parsed) ? fallback : parsed;
 }
 
+<<<<<<< HEAD
+=======
+function parseOptionalDatabasePassword() {
+  if (Object.prototype.hasOwnProperty.call(process.env, 'DB_PASSWORD')) {
+    return process.env.DB_PASSWORD;
+  }
+
+  return 'postgres';
+}
+
+>>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
 const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: parseInteger(process.env.PORT, 3000),
@@ -15,7 +26,11 @@ const env = {
     host: process.env.DB_HOST || 'localhost',
     port: parseInteger(process.env.DB_PORT, 5432),
     user: process.env.DB_USER || 'postgres',
+<<<<<<< HEAD
     password: process.env.DB_PASSWORD || '',
+=======
+    password: parseOptionalDatabasePassword(),
+>>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
     database: process.env.DB_NAME || 'movie_ticketing'
   },
   auth: {

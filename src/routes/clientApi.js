@@ -18,6 +18,19 @@ const bookingSchema = z.object({
   rewardTicketsApplied: z.coerce.number().int().min(0).optional().default(0)
 });
 
+<<<<<<< HEAD
+=======
+const screeningSearchSchema = z.object({
+  title: z.string().trim().max(120).optional().default(''),
+  metadata: z.string().trim().max(120).optional().default(''),
+  dateFrom: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  dateTo: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  timeFrom: z.string().trim().regex(/^\d{2}:\d{2}$/).optional(),
+  timeTo: z.string().trim().regex(/^\d{2}:\d{2}$/).optional(),
+  includePast: z.coerce.boolean().optional().default(false)
+});
+
+>>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
 function validatePaymentPayload(payload) {
   if (!payload) {
     return 'Missing payment payload.';
@@ -47,6 +60,46 @@ function createClientApiRouter({ authMiddleware, clientService }) {
   const router = express.Router();
   router.use(authMiddleware.requireClient);
 
+<<<<<<< HEAD
+=======
+  async function searchScreenings(req, res) {
+    const parsed = screeningSearchSchema.safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'Invalid screening search query.',
+        details: parsed.error.flatten()
+      });
+    }
+
+    const screenings = await clientService.searchScreenings(parsed.data);
+    return res.status(200).json({ screenings });
+  }
+
+  router.get(
+    '/screenings/search',
+    asyncHandler(searchScreenings)
+  );
+
+  router.get('/movies/search', asyncHandler(searchScreenings));
+
+  router.get(
+    '/screenings/:id',
+    asyncHandler(async (req, res) => {
+      const screeningId = Number(req.params.id);
+      if (!Number.isInteger(screeningId) || screeningId <= 0) {
+        return res.status(400).json({ error: 'Invalid screening id.' });
+      }
+
+      const screening = await clientService.getScreeningAvailability(screeningId);
+      if (!screening) {
+        return res.status(404).json({ error: 'Screening not found.' });
+      }
+
+      return res.status(200).json({ screening });
+    })
+  );
+
+>>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
   router.get(
     '/payments',
     asyncHandler(async (req, res) => {

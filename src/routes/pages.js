@@ -1,6 +1,14 @@
 const express = require('express');
 
+<<<<<<< HEAD
 function createPagesRouter({ authMiddleware }) {
+=======
+function wantsJson(req) {
+  return String(req.headers.accept || '').includes('application/json');
+}
+
+function createPagesRouter({ authMiddleware, clientService }) {
+>>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
   const router = express.Router();
 
   router.get('/', (req, res) => {
@@ -46,6 +54,7 @@ function createPagesRouter({ authMiddleware }) {
     });
   });
 
+<<<<<<< HEAD
   router.get('/admin/catalog', authMiddleware.requireAdmin, (req, res) => {
     return res.render('admin-catalog', {
       title: 'Admin Catalog Management'
@@ -58,6 +67,28 @@ function createPagesRouter({ authMiddleware }) {
       heading: 'Movie Search Placeholder',
       message:
         'Person 2 will implement movie search, seat availability, and ticket-booking logic here.'
+=======
+  router.get('/movies/search', authMiddleware.requireClient, async (req, res, next) => {
+    if (wantsJson(req)) {
+      try {
+        const screenings = await clientService.searchScreenings({
+          title: req.query.title ? String(req.query.title).trim() : '',
+          metadata: req.query.metadata ? String(req.query.metadata).trim() : '',
+          dateFrom: req.query.dateFrom || undefined,
+          dateTo: req.query.dateTo || undefined,
+          timeFrom: req.query.timeFrom || undefined,
+          timeTo: req.query.timeTo || undefined,
+          includePast: req.query.includePast === 'true'
+        });
+        return res.status(200).json({ screenings });
+      } catch (error) {
+        return next(error);
+      }
+    }
+
+    return res.render('movies-search', {
+      title: 'Movie Search and Booking'
+>>>>>>> b920fa9a6d759b8c4103feff9f149fd3236731b8
     });
   });
 

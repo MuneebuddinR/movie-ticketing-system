@@ -39,12 +39,22 @@ npm install
 cp .env.example .env
 ```
 
+On Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Then edit `.env` so `DATABASE_URL` or `DB_USER` / `DB_PASSWORD` matches your local PostgreSQL login.
+
 3. Create database and apply schema:
 
 ```bash
 createdb movie_ticketing
 psql "$DATABASE_URL" -f movie_ticketing_schema.sql
 ```
+
+If registration or login says the database login failed, your app is running but `.env` has the wrong database username or password.
 
 4. (Optional) seed demo users:
 
