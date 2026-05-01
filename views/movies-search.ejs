@@ -6,11 +6,14 @@
     <title><%= title %></title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
-  <body>
+  <body data-is-client-authenticated="<%= currentUser?.role === 'client' ? 'true' : 'false' %>">
     <%- include('partials/nav') %>
     <main class="container wide">
       <section class="card">
         <h1>Movie Search</h1>
+        <% if (!currentUser) { %>
+          <p class="notice">Guest checkout is enabled. Log in to use saved payment methods and rewards.</p>
+        <% } %>
         <form id="screening-search-form" class="search-grid">
           <div>
             <label for="search-title">Movie Title</label>
@@ -80,9 +83,9 @@
             <input id="booking-movie" readonly />
           </div>
 
-          <div>
+          <div id="booking-payment-group">
             <label for="booking-payment-method">Payment Method</label>
-            <select id="booking-payment-method" name="paymentMethodId" required></select>
+            <select id="booking-payment-method" name="paymentMethodId"></select>
           </div>
 
           <div>
@@ -90,7 +93,7 @@
             <input id="booking-quantity" name="quantity" type="number" min="1" max="25" value="1" required />
           </div>
 
-          <div>
+          <div id="booking-reward-group">
             <label for="booking-rewards">Reward Tickets</label>
             <input id="booking-rewards" name="rewardTicketsApplied" type="number" min="0" max="25" value="0" />
           </div>

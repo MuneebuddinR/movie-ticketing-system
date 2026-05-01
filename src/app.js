@@ -8,6 +8,7 @@ const { createAuthMiddleware } = require('./middleware/auth');
 const { createAuthRouter } = require('./routes/authApi');
 const { createPagesRouter } = require('./routes/pages');
 const { createClientApiRouter } = require('./routes/clientApi');
+const { createPublicApiRouter } = require('./routes/publicApi');
 const { ClientService } = require('./services/clientService');
 const { createAdminApiRouter } = require('./routes/adminApi');
 const { AdminService } = require('./services/adminService');
@@ -125,6 +126,13 @@ function createApp(options = {}) {
       authMiddleware,
       cookieName: env.auth.cookieName,
       isProduction: env.nodeEnv === 'production'
+    })
+  );
+
+  app.use(
+    '/public',
+    createPublicApiRouter({
+      clientService
     })
   );
 

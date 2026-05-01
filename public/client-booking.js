@@ -28,10 +28,13 @@ function escapeHtml(value) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  const isClientAuthenticated = document.body?.dataset.isClientAuthenticated === 'true';
   const searchForm = document.getElementById('screening-search-form');
   const bookingForm = document.getElementById('booking-form');
   const screeningsBody = document.getElementById('screenings-body');
   const paymentSelect = document.getElementById('booking-payment-method');
+  const paymentGroup = document.getElementById('booking-payment-group');
+  const rewardGroup = document.getElementById('booking-reward-group');
   const errorTarget = document.querySelector('[data-booking-error]');
   const successTarget = document.querySelector('[data-booking-success]');
   const selectedMovieInput = document.getElementById('booking-movie');
@@ -60,6 +63,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const rewards = Math.max(0, Number(rewardInput.value || 0));
     const paidTickets = Math.max(0, quantity - rewards);
     totalInput.value = formatMoney(paidTickets * selectedScreening.unitPriceCents);
+  }
+
+  function syncBookingModeUi() {
+    if (isClientAuthenticated) {
+      return;
+    }
+
+    if (paymentGroup) {
+      paymentGroup.style.display = 'none';
+    }
+
+    if (rewardGroup) {
+      rewardGroup.style.display = 'none';
+    }
   }
 
   function selectScreening(screening) {
@@ -103,6 +120,17 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function refreshPaymentMethods() {
+    if (!isClientAuthenticated) {
+      if (paymentSelect) {
+        paymentSelect.innerHTML = '';
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = 'Guest checkout (no saved payment method)';
+        paymentSelect.append(option);
+      }
+      return;
+    }
+
     const { paymentMethods } = await bookingApiJson('/client/payments');
     paymentSelect.innerHTML = '';
 
@@ -131,7 +159,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    const { screenings } = await bookingApiJson(`/client/screenings/search?${params.toString()}`);
+    const searchPath = isClientAuthenticated ? '/client/screenings/search' : '/public/screenings/search';
+    const { screenings } = await bookingApiJson(`${searchPath}?${params.toString()}`);
     renderScreenings(screenings);
   }
 
@@ -155,14 +184,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     try {
-      const payload = {
-        screeningId: selectedScreening.screeningId,
-        paymentMethodId: paymentSelect.value,
-        quantity: quantityInput.value,
-        rewardTicketsApplied: rewardInput.value || 0
-      };
+      const endpoint = isClientAuthenticated ? '/client/tickets/book' : '/public/tickets/book';
+      const payload = isClientAuthenticated
+        ? {
+            screeningId: selectedScreening.screeningId,
+            paymentMethodId: paymentSelect.value,
+            quantity: quantityInput.value,
+            rewardTicketsApplied: rewardInput.value || 0
+          }
+        : {
+            screeningId: selectedScreening.screeningId,
+            quantity: quantityInput.value
+          };
 
-      const { sale } = await bookingApiJson('/client/tickets/book', {
+      const { sale } = await bookingApiJson(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -178,5 +213,6 @@ document.addEventListener('DOMContentLoaded', () => {
   quantityInput.addEventListener('input', updateEstimatedTotal);
   rewardInput.addEventListener('input', updateEstimatedTotal);
 
+  syncBookingModeUi();
   Promise.all([refreshPaymentMethods(), runSearch()]).catch((error) => setMessage(error.message, ''));
 });

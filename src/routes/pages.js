@@ -56,7 +56,7 @@ function createPagesRouter({ authMiddleware, clientService }) {
     });
   });
 
-  router.get('/movies/search', authMiddleware.requireClient, async (req, res, next) => {
+  router.get('/movies/search', async (req, res, next) => {
     if (wantsJson(req)) {
       try {
         const screenings = await clientService.searchScreenings({

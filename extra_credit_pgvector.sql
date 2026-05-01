@@ -1,7 +1,3 @@
--- Extra Credit: RAG movie recommendations with pgvector
--- Apply after movie_ticketing_schema.sql if you want to prepare the database
--- explicitly. The application also creates these objects when embeddings are
--- rebuilt.
 
 CREATE EXTENSION IF NOT EXISTS vector;
 

@@ -109,12 +109,13 @@ function buildApp() {
   return createApp({ userRepository: repository });
 }
 
-function buildAppWithMocks({ clientService, recommendationService }) {
+function buildAppWithMocks({ clientService, recommendationService, adminService }) {
   const repository = new InMemoryUserRepository();
   return createApp({
     userRepository: repository,
     clientService,
-    recommendationService
+    recommendationService,
+    adminService
   });
 }
 
@@ -592,6 +593,62 @@ test('movies search JSON route uses the same screening search service', async ()
   assert.equal(response.body.screenings[0].title, 'arrival');
 });
 
+test('public screening search is available without login', async () => {
+  let capturedFilters = null;
+  const mockClientService = {
+    async searchScreenings(filters) {
+      capturedFilters = filters;
+      return [
+        {
+          screeningId: 51,
+          title: 'Open Cinema',
+          unitPriceCents: 1500,
+          remainingSeats: 30
+        }
+      ];
+    }
+  };
+
+  const app = buildAppWithMocks({
+    clientService: mockClientService
+  });
+
+  const response = await jsonRequest(app, {
+    method: 'GET',
+    url: '/public/screenings/search?title=open&timeFrom=18:30'
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.body.screenings[0].screeningId, 51);
+  assert.equal(capturedFilters.title, 'open');
+  assert.equal(capturedFilters.timeFrom, '18:30');
+});
+
+test('movies search JSON route is accessible without login', async () => {
+  const mockClientService = {
+    async searchScreenings(filters) {
+      return [
+        {
+          screeningId: 60,
+          title: filters.title
+        }
+      ];
+    }
+  };
+
+  const app = buildAppWithMocks({
+    clientService: mockClientService
+  });
+
+  const response = await jsonRequest(app, {
+    method: 'GET',
+    url: '/movies/search?title=guest'
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.body.screenings[0].title, 'guest');
+});
+
 test('ticket booking validates payload before creating a sale', async () => {
   let bookingWasCalled = false;
   const mockClientService = {
@@ -680,6 +737,71 @@ test('ticket booking returns confirmed sale details', async () => {
   assert.equal(response.status, 201);
   assert.equal(response.body.sale.saleId, 90);
   assert.equal(response.body.sale.totalAmountCents, 3600);
+});
+
+test('anonymous ticket booking works without login', async () => {
+  let capturedPayload = null;
+  const mockClientService = {
+    async bookAnonymousTickets(payload) {
+      capturedPayload = payload;
+      return {
+        saleId: 305,
+        screeningId: payload.screeningId,
+        clientId: null,
+        paymentMethodId: null,
+        quantity: payload.quantity,
+        rewardTicketsApplied: 0,
+        unitPriceCents: 1500,
+        totalAmountCents: payload.quantity * 1500,
+        purchasedAt: '2026-05-05T20:00:00.000Z'
+      };
+    }
+  };
+
+  const app = buildAppWithMocks({
+    clientService: mockClientService
+  });
+
+  const response = await jsonRequest(app, {
+    method: 'POST',
+    url: '/public/tickets/book',
+    body: {
+      screeningId: 9,
+      quantity: 2
+    }
+  });
+
+  assert.equal(response.status, 201);
+  assert.equal(response.body.sale.saleId, 305);
+  assert.equal(response.body.sale.clientId, null);
+  assert.deepEqual(capturedPayload, { screeningId: 9, quantity: 2 });
+});
+
+test('anonymous ticket booking rejects invalid payload', async () => {
+  let bookingWasCalled = false;
+  const mockClientService = {
+    async bookAnonymousTickets() {
+      bookingWasCalled = true;
+      return {};
+    }
+  };
+
+  const app = buildAppWithMocks({
+    clientService: mockClientService
+  });
+
+  const response = await jsonRequest(app, {
+    method: 'POST',
+    url: '/public/tickets/book',
+    body: {
+      screeningId: 3,
+      quantity: 0
+    }
+  });
+
+  assert.equal(response.status, 400);
+  assert.equal(response.body.error, 'Invalid anonymous booking payload.');
+  assert.equal(bookingWasCalled, false);
 });
 
 test('database trigger messages are mapped to safe booking errors', async () => {
@@ -838,4 +960,71 @@ test('admin embedding rebuild route is admin-only', async () => {
   assert.equal(allowed.status, 200);
   assert.equal(allowed.body.result.moviesProcessed, 3);
   assert.equal(rebuildCalls, 1);
+});
+
+test('admin theater delete returns conflict if service rejects deletion', async () => {
+  const mockAdminService = {
+    async deleteTheater() {
+      const error = new Error(
+        'Cannot delete a theater that has sold tickets. Delete related screenings and sales first.'
+      );
+      error.statusCode = 409;
+      throw error;
+    }
+  };
+
+  const app = buildAppWithMocks({
+    adminService: mockAdminService
+  });
+
+  const adminRegister = await jsonRequest(app, {
+    method: 'POST',
+    url: '/auth/register/admin',
+    body: {
+      email: 'delete.theater.admin@example.com',
+      password: 'AdminPass123!'
+    }
+  });
+
+  const response = await jsonRequest(app, {
+    method: 'DELETE',
+    url: '/admin/theaters/7',
+    cookie: firstCookieValue(adminRegister)
+  });
+
+  assert.equal(response.status, 409);
+  assert.equal(
+    response.body.error,
+    'Cannot delete a theater that has sold tickets. Delete related screenings and sales first.'
+  );
+});
+
+test('admin theater delete succeeds when service reports deleted', async () => {
+  const mockAdminService = {
+    async deleteTheater(theaterId) {
+      return theaterId === 7;
+    }
+  };
+
+  const app = buildAppWithMocks({
+    adminService: mockAdminService
+  });
+
+  const adminRegister = await jsonRequest(app, {
+    method: 'POST',
+    url: '/auth/register/admin',
+    body: {
+      email: 'delete.theater.success@example.com',
+      password: 'AdminPass123!'
+    }
+  });
+
+  const response = await jsonRequest(app, {
+    method: 'DELETE',
+    url: '/admin/theaters/7',
+    cookie: firstCookieValue(adminRegister)
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.body.message, 'Theater deleted.');
 });

@@ -157,15 +157,59 @@ class AdminService {
   }
 
   async deleteTheater(theaterId) {
-    const result = await db.query(
-      `
-      DELETE FROM theater
-      WHERE theater_id = $1
-      RETURNING theater_id
-      `,
-      [theaterId]
-    );
-    return result.rowCount > 0;
+    return db.withTransaction(async (client) => {
+      const existingTheater = await client.query(
+        `
+        SELECT theater_id
+        FROM theater
+        WHERE theater_id = $1
+        `,
+        [theaterId]
+      );
+
+      if (existingTheater.rowCount === 0) {
+        return false;
+      }
+
+      const soldTicketsCheck = await client.query(
+        `
+        SELECT s.screening_id
+        FROM screening s
+        JOIN ticket_sale ts
+          ON ts.screening_id = s.screening_id
+        WHERE s.theater_id = $1
+        LIMIT 1
+        `,
+        [theaterId]
+      );
+
+      if (soldTicketsCheck.rowCount > 0) {
+        const error = new Error(
+          'Cannot delete a theater that has sold tickets. Delete related screenings and sales first.'
+        );
+        error.statusCode = 409;
+        throw error;
+      }
+
+      await client.query(
+        `
+        DELETE FROM screening
+        WHERE theater_id = $1
+        `,
+        [theaterId]
+      );
+
+      const result = await client.query(
+        `
+        DELETE FROM theater
+        WHERE theater_id = $1
+        RETURNING theater_id
+        `,
+        [theaterId]
+      );
+
+      return result.rowCount > 0;
+    });
   }
 
   async listScreenings() {

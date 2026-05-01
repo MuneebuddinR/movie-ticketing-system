@@ -5,6 +5,24 @@ class ClientService {
     this.db = database;
   }
 
+  async lockScreeningForBooking(trx, screeningId) {
+    const lockResult = await trx.query(
+      `
+      SELECT screening_id
+      FROM screening
+      WHERE screening_id = $1
+      FOR UPDATE
+      `,
+      [screeningId]
+    );
+
+    if (lockResult.rowCount === 0) {
+      const error = new Error('Screening not found.');
+      error.statusCode = 404;
+      throw error;
+    }
+  }
+
   async listPaymentMethods(clientId) {
     const result = await this.db.query(
       `
@@ -291,6 +309,8 @@ class ClientService {
         [clientId]
       );
 
+      await this.lockScreeningForBooking(trx, screeningId);
+
       const rewardStatus = await this.getRewardStatus(clientId, trx);
       if (!rewardStatus) {
         const error = new Error('Client account not found.');
@@ -333,6 +353,39 @@ class ClientService {
     });
   }
 
+  async bookAnonymousTickets({ screeningId, quantity }) {
+    return this.db.withTransaction(async (trx) => {
+      await this.lockScreeningForBooking(trx, screeningId);
+
+      const result = await trx.query(
+        `
+        INSERT INTO ticket_sale (
+          screening_id,
+          client_id,
+          payment_method_id,
+          quantity,
+          reward_tickets_applied,
+          unit_price_cents
+        )
+        VALUES ($1, NULL, NULL, $2, 0, calc_screening_ticket_price($1))
+        RETURNING
+          sale_id,
+          screening_id,
+          client_id,
+          payment_method_id,
+          quantity,
+          reward_tickets_applied,
+          unit_price_cents,
+          total_amount_cents,
+          purchased_at
+        `,
+        [screeningId, quantity]
+      );
+
+      return this.toTicketSale(result.rows[0]);
+    });
+  }
+
   toScreeningResult(row) {
     return {
       screeningId: Number(row.screening_id),
@@ -360,8 +413,8 @@ class ClientService {
     return {
       saleId: Number(row.sale_id),
       screeningId: Number(row.screening_id),
-      clientId: Number(row.client_id),
-      paymentMethodId: Number(row.payment_method_id),
+      clientId: row.client_id === null ? null : Number(row.client_id),
+      paymentMethodId: row.payment_method_id === null ? null : Number(row.payment_method_id),
       quantity: Number(row.quantity),
       rewardTicketsApplied: Number(row.reward_tickets_applied),
       unitPriceCents: Number(row.unit_price_cents),
