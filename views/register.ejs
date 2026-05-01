@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= title %></title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <%- include('partials/nav') %>
+    <main class="container">
+      <section class="card">
+        <h1>Create Account</h1>
+        <p class="notice">Register as a client or administrator.</p>
+
+        <form id="register-form">
+          <label for="register-role">Role</label>
+          <select id="register-role" name="role" required>
+            <option value="client">Client</option>
+            <option value="admin">Admin</option>
+          </select>
+
+          <label for="register-email">Email</label>
+          <input id="register-email" name="email" type="email" required />
+
+          <label for="register-password">Password</label>
+          <input id="register-password" name="password" type="password" minlength="8" required />
+
+          <div id="client-fields">
+            <label for="register-full-name">Full Name</label>
+            <input id="register-full-name" name="fullName" type="text" />
+
+            <label for="register-address">Address</label>
+            <input id="register-address" name="address" type="text" />
+
+            <label for="register-interests">Interests (optional)</label>
+            <textarea id="register-interests" name="interests"></textarea>
+
+            <label>
+              <input name="rewardProgramEnrolled" type="checkbox" />
+              Enroll in reward program
+            </label>
+          </div>
+
+          <button class="primary" type="submit">Register</button>
+          <p class="error" data-form-error></p>
+        </form>
+      </section>
+    </main>
+    <script src="/auth.js"></script>
+  </body>
+</html>

@@ -1,0 +1,28 @@
+<nav class="nav">
+  <div>
+    <a href="/">Movie Ticketing System</a>
+  </div>
+  <div>
+    <% if (!currentUser) { %>
+      <a href="/login">Login</a>
+      <span> | </span>
+      <a href="/register">Register</a>
+    <% } else if (currentUser.role === 'client') { %>
+      <a href="/dashboard/client">Client Dashboard</a>
+      <span> | </span>
+      <a href="/movies/search">Movie Search</a>
+      <span> | </span>
+      <a href="/payments/methods">Payments</a>
+      <span> | </span>
+      <form id="logout-form" style="display:inline">
+        <button type="submit">Logout</button>
+      </form>
+    <% } else { %>
+      <a href="/dashboard/admin">Admin Dashboard</a>
+      <span> | </span>
+      <form id="logout-form" style="display:inline">
+        <button type="submit">Logout</button>
+      </form>
+    <% } %>
+  </div>
+</nav>
