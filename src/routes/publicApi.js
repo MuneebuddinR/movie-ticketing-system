@@ -18,7 +18,7 @@ const screeningSearchSchema = z.object({
   dateTo: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   timeFrom: z.string().trim().regex(/^\d{2}:\d{2}$/).optional(),
   timeTo: z.string().trim().regex(/^\d{2}:\d{2}$/).optional(),
-  includePast: z.coerce.boolean().optional().default(false)
+  includePast: z.stringbool().optional().default(false)
 });
 
 const anonymousBookingSchema = z

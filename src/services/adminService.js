@@ -24,6 +24,26 @@ class AdminService {
     }
   }
 
+  async assertSlotFitsMovie({ movieId, startTime, endTime }) {
+    const result = await db.query(
+      `
+      SELECT length_minutes
+      FROM movie
+      WHERE movie_id = $1
+        AND $3::timestamp - $2::timestamp < make_interval(mins => length_minutes)
+      `,
+      [movieId, startTime, endTime]
+    );
+
+    if (result.rowCount > 0) {
+      const error = new Error(
+        `Screening is shorter than the movie (${result.rows[0].length_minutes} minutes).`
+      );
+      error.statusCode = 400;
+      throw error;
+    }
+  }
+
   async listMovies() {
     const result = await db.query(
       `
@@ -235,6 +255,7 @@ class AdminService {
   }
 
   async createScreening({ movieId, theaterId, startTime, endTime }) {
+    await this.assertSlotFitsMovie({ movieId, startTime, endTime });
     await this.assertNoTheaterOverlap({ theaterId, startTime, endTime });
 
     const result = await db.query(
@@ -249,6 +270,7 @@ class AdminService {
   }
 
   async updateScreening(screeningId, { movieId, theaterId, startTime, endTime }) {
+    await this.assertSlotFitsMovie({ movieId, startTime, endTime });
     await this.assertNoTheaterOverlap({
       theaterId,
       startTime,
@@ -256,19 +278,46 @@ class AdminService {
       excludeScreeningId: screeningId
     });
 
-    const result = await db.query(
-      `
-      UPDATE screening
-      SET movie_id = $2,
-          theater_id = $3,
-          start_time = $4,
-          end_time = $5
-      WHERE screening_id = $1
-      RETURNING screening_id, movie_id, theater_id, start_time, end_time
-      `,
-      [screeningId, movieId, theaterId, startTime, endTime]
-    );
-    return result.rows[0] || null;
+    return db.withTransaction(async (client) => {
+      // Lock the screening so no booking can land between the seat check and the move.
+      await client.query('SELECT 1 FROM screening WHERE screening_id = $1 FOR UPDATE', [screeningId]);
+
+      const tooSmall = await client.query(
+        `
+        SELECT 1
+        FROM theater t
+        WHERE t.theater_id = $2
+          AND t.max_occupancy < (
+            SELECT COALESCE(SUM(quantity), 0)
+            FROM ticket_sale
+            WHERE screening_id = $1
+          )
+        `,
+        [screeningId, theaterId]
+      );
+
+      if (tooSmall.rowCount > 0) {
+        const error = new Error(
+          'Cannot move this screening to a theater with fewer seats than tickets already sold.'
+        );
+        error.statusCode = 409;
+        throw error;
+      }
+
+      const result = await client.query(
+        `
+        UPDATE screening
+        SET movie_id = $2,
+            theater_id = $3,
+            start_time = $4,
+            end_time = $5
+        WHERE screening_id = $1
+        RETURNING screening_id, movie_id, theater_id, start_time, end_time
+        `,
+        [screeningId, movieId, theaterId, startTime, endTime]
+      );
+      return result.rows[0] || null;
+    });
   }
 
   async deleteScreening(screeningId) {

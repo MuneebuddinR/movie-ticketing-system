@@ -8,7 +8,7 @@ class ClientService {
   async lockScreeningForBooking(trx, screeningId) {
     const lockResult = await trx.query(
       `
-      SELECT screening_id
+      SELECT screening_id, start_time < CURRENT_TIMESTAMP AS has_started
       FROM screening
       WHERE screening_id = $1
       FOR UPDATE
@@ -19,6 +19,12 @@ class ClientService {
     if (lockResult.rowCount === 0) {
       const error = new Error('Screening not found.');
       error.statusCode = 404;
+      throw error;
+    }
+
+    if (lockResult.rows?.[0]?.has_started) {
+      const error = new Error('This screening has already started.');
+      error.statusCode = 409;
       throw error;
     }
   }
