@@ -1,6 +1,6 @@
 # Movie Ticketing System
 
-Node.js + Express + EJS + PostgreSQL movie-ticketing application for CS480. The app supports client/admin authentication, screening search and booking, payment methods, reward tickets, admin catalog management, analytics, and an extra-credit RAG-style movie recommendation feature backed by pgvector.
+Node.js + Express + EJS + PostgreSQL movie-ticketing application, built as a team project for CS480 (Database Systems). The app supports client/admin authentication, screening search and booking, payment methods, reward tickets, admin catalog management, analytics, and an extra-credit RAG-style movie recommendation feature backed by pgvector.
 
 ## Tech Stack
 
